@@ -10,7 +10,7 @@ from sqlalchemy.orm import sessionmaker
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.database import Base
-from app.models import Facility, InventoryBatch, Medicine
+from app.models import Facility, InventoryBatch, Medicine, StockTransaction
 from app.schemas import TransactionCreate
 from app.services.inventory import apply_transaction
 from app.services.trust import calculate_quality
@@ -51,13 +51,21 @@ def test_issue_rejects_negative_inventory(db):
     assert error.value.status_code == 422
 
 
-def test_quality_finds_stale_and_expired_records(db):
+def test_quality_finds_all_deterministic_conditions_and_clean_records(db):
     session, facility, medicine = db
-    batch = session.query(InventoryBatch).first()
-    batch.expiry_date = date.today() - timedelta(days=2)
-    batch.last_verified_at = datetime.utcnow() - timedelta(days=60)
+    early_batch, late_batch = session.query(InventoryBatch).order_by(InventoryBatch.expiry_date).all()
+    early_batch.expiry_date = date.today() - timedelta(days=2)
+    early_batch.last_verified_at = datetime.utcnow() - timedelta(days=60)
+    invalid_batch = InventoryBatch(batch_number="INVALID", medicine_id=medicine.id, facility_id=facility.id, available_quantity=-2, manufacturing_date=date.today() - timedelta(days=100), expiry_date=date.today() + timedelta(days=30), receipt_date=date.today() - timedelta(days=80), last_verified_at=datetime.utcnow())
+    session.add(invalid_batch)
+    session.flush()
+    session.add_all([
+        StockTransaction(facility_id=facility.id, medicine_id=medicine.id, batch_id=None, transaction_type="received", quantity=4, reason="Missing batch test", reference_code="TEST-MISSING"),
+        StockTransaction(facility_id=facility.id, medicine_id=medicine.id, batch_id=late_batch.id, transaction_type="issued", quantity=-4, reason="Inconsistent transaction test", reference_code="TEST-INCONSISTENT"),
+    ])
     session.commit()
     findings = calculate_quality(session, facility.id)
     checks = {finding["check_type"] for finding in findings}
-    assert "expired_stock" in checks
-    assert "stale_record" in checks
+    statuses = {finding["status"] for finding in findings}
+    assert {"stale_record", "expired_stock", "invalid_quantity", "missing_batch", "inconsistent_transaction", "baseline"}.issubset(checks)
+    assert statuses == {"Verified", "Needs verification", "Unreliable"}

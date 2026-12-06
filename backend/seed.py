@@ -48,12 +48,57 @@ SUPPLIERS = [
 ]
 
 
+def ensure_quality_scenarios(db):
+    """Keep the demo database populated with visible, deterministic trust-layer scenarios."""
+    today = date.today()
+    facilities = {facility.name: facility for facility in db.scalars(select(Facility))}
+    medicines = {medicine.generic_name: medicine for medicine in db.scalars(select(Medicine))}
+
+    def first_batch(facility_name, medicine_name):
+        facility = facilities[facility_name]
+        medicine = medicines[medicine_name]
+        return db.scalar(select(InventoryBatch).where(InventoryBatch.facility_id == facility.id, InventoryBatch.medicine_id == medicine.id).order_by(InventoryBatch.id.asc()))
+
+    # Sunrise intentionally contains both clean records and records requiring follow-up.
+    stale_batch = first_batch("Sunrise Community Clinic", "Amoxicillin")
+    stale_batch.last_verified_at = datetime.utcnow() - timedelta(days=60)
+    expired_batch = first_batch("Sunrise Community Clinic", "Oral Rehydration Salts")
+    expired_batch.expiry_date = today - timedelta(days=7)
+    expired_batch.available_quantity = max(expired_batch.available_quantity, 25)
+    sunrise = facilities["Sunrise Community Clinic"]
+    if not db.scalar(select(StockTransaction).where(StockTransaction.reference_code == "SYN-SUNRISE-INCONSISTENT")):
+        db.add(StockTransaction(facility_id=sunrise.id, medicine_id=stale_batch.medicine_id, batch_id=stale_batch.id, transaction_type="issued", quantity=-2, reason="Synthetic inconsistent issue quantity", reference_code="SYN-SUNRISE-INCONSISTENT", recorded_by="Quality scenario"))
+
+    # Riverside demonstrates a stock movement whose batch reference is missing.
+    riverside = facilities["Riverside Primary Health Centre"]
+    amoxicillin = medicines["Amoxicillin"]
+    if not db.scalar(select(StockTransaction).where(StockTransaction.reference_code == "SYN-MISSING-BATCH")):
+        db.add(StockTransaction(facility_id=riverside.id, medicine_id=amoxicillin.id, batch_id=None, transaction_type="received", quantity=25, reason="Synthetic record missing batch reference", reference_code="SYN-MISSING-BATCH", recorded_by="Quality scenario"))
+
+    # Greenfield demonstrates an inconsistent negative issue transaction.
+    greenfield_batch = first_batch("Greenfield Community Clinic", "Paracetamol")
+    if not db.scalar(select(StockTransaction).where(StockTransaction.reference_code == "SYN-INCONSISTENT-ISSUE")):
+        greenfield = facilities["Greenfield Community Clinic"]
+        paracetamol = medicines["Paracetamol"]
+        db.add(StockTransaction(facility_id=greenfield.id, medicine_id=paracetamol.id, batch_id=greenfield_batch.id, transaction_type="issued", quantity=-5, reason="Synthetic inconsistent issue quantity", reference_code="SYN-INCONSISTENT-ISSUE", recorded_by="Quality scenario"))
+
+    # Lakeside demonstrates an invalid negative batch quantity. This is intentionally
+    # seeded as bad source data so the trust layer can surface it; mutation APIs reject it.
+    lakeside = facilities["Lakeside Community Clinic"]
+    azithromycin = medicines["Azithromycin"]
+    if not db.scalar(select(InventoryBatch).where(InventoryBatch.batch_number == "SYN-INVALID-QTY")):
+        db.add(InventoryBatch(batch_number="SYN-INVALID-QTY", medicine_id=azithromycin.id, facility_id=lakeside.id, available_quantity=-7, manufacturing_date=today - timedelta(days=120), expiry_date=today + timedelta(days=120), receipt_date=today - timedelta(days=45), last_verified_at=datetime.utcnow() - timedelta(days=3)))
+
+    db.commit()
+    print("Ensured synthetic trust scenarios: stale, missing batch, invalid quantity, inconsistent transaction, expired, and clean verified records.")
+
+
 def seed():
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
         if db.scalar(select(Facility).limit(1)):
-            print("Synthetic demo data already present; nothing to do.")
+            ensure_quality_scenarios(db)
             return
         today = date.today()
         facilities = [Facility(name=name, facility_type=facility_type, district=district, contact_name="Demo operations desk") for name, facility_type, district in FACILITIES]
@@ -128,6 +173,7 @@ def seed():
                 db.add(StockTransaction(facility_id=facility.id, medicine_id=medicine.id, batch_id=batch.id, transaction_type="received", quantity=250, reason="Opening synthetic stock balance", recorded_by="Seed script", occurred_at=datetime.utcnow() - timedelta(days=45)))
                 db.add(StockTransaction(facility_id=facility.id, medicine_id=medicine.id, batch_id=batch.id, transaction_type="issued", quantity=35 + medicine.id, reason="Synthetic historical consumption", recorded_by="Seed script", occurred_at=datetime.utcnow() - timedelta(days=12)))
         db.commit()
+        ensure_quality_scenarios(db)
         print(f"Seeded {len(facilities)} facilities, {len(medicines)} medicines, {len(batches)} batches and synthetic operational history.")
     finally:
         db.close()
