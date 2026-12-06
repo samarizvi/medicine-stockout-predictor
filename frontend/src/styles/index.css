@@ -24,12 +24,24 @@ button:disabled { cursor: not-allowed; opacity: .62; }
 .brand-lockup.compact { font-size: 17px; }
 .brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; color: #174b3b; background: #fff; box-shadow: 0 8px 18px rgba(0,0,0,.1); }
 .compact .brand-mark { width: 31px; height: 31px; border-radius: 10px; }
-.rail-role { display: flex; align-items: center; gap: 9px; padding: 13px 10px; border: 1px solid rgba(255,255,255,.14); border-radius: 14px; background: rgba(255,255,255,.08); }
+.rail-role-wrap { position: relative; }
+.rail-role { display: flex; align-items: center; gap: 9px; width: 100%; padding: 13px 10px; border: 1px solid rgba(255,255,255,.14); border-radius: 14px; color: inherit; background: rgba(255,255,255,.08); text-align: left; }
+.rail-role:hover, .rail-role[aria-expanded="true"] { border-color: rgba(255,255,255,.27); background: rgba(255,255,255,.13); }
 .role-pip { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 9px; color: #174b3b; background: #ffb3a5; font-size: 10px; font-weight: 800; }
-.rail-role div { min-width: 0; flex: 1; }
+.role-copy { min-width: 0; flex: 1; }
 .rail-role small, .rail-user small { display: block; color: rgba(255,255,255,.57); font-size: 10px; }
 .rail-role strong { display: block; margin-top: 2px; color: #fff; font-size: 12px; font-weight: 650; }
-.rail-role > svg { color: rgba(255,255,255,.45); }
+.rail-role > svg { flex: 0 0 auto; color: rgba(255,255,255,.45); transition: transform .18s ease; }
+.role-chevron.open { transform: rotate(180deg); }
+.role-menu { position: absolute; z-index: 12; top: calc(100% + 8px); left: 0; display: grid; width: 100%; gap: 4px; padding: 6px; border: 1px solid rgba(255,255,255,.15); border-radius: 12px; background: #fff; box-shadow: 0 15px 30px rgba(10,40,30,.22); }
+.role-menu button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px; border: 0; border-radius: 8px; color: #557166; background: transparent; text-align: left; }
+.role-menu button:hover, .role-menu button.selected { color: #174b3b; background: #edf4f0; }
+.role-menu .role-pip { width: 27px; height: 27px; flex: 0 0 auto; font-size: 9px; }
+.role-menu .role-pip.admin { color: #fff; background: #5e9d7d; }
+.role-menu button > span:last-child { min-width: 0; }
+.role-menu strong, .role-menu small { display: block; }
+.role-menu strong { font-size: 10px; font-weight: 750; }
+.role-menu small { margin-top: 2px; color: #9aa49d; font-size: 8px; }
 .rail-nav { display: grid; gap: 5px; margin-top: 25px; }
 .rail-nav button { position: relative; display: flex; align-items: center; gap: 11px; width: 100%; padding: 11px 11px; border: 0; border-radius: 11px; color: rgba(255,255,255,.64); background: transparent; font-size: 12px; text-align: left; transition: .18s ease; }
 .rail-nav button:hover { color: #fff; background: rgba(255,255,255,.08); }
@@ -91,8 +103,9 @@ button:disabled { cursor: not-allowed; opacity: .62; }
 .status-badge.approved { color: #547b69; background: #eaf4ee; }
 .status-badge.dispatched { color: #7e6d60; background: #f4f0eb; }
 .status-badge.received { color: #547b69; background: #eaf4ee; }
-.donut-wrap { position: relative; display: flex; align-items: center; justify-content: space-between; min-height: 150px; }
-.donut-total { position: absolute; top: 54px; left: 29px; width: 95px; text-align: center; pointer-events: none; }
+.donut-wrap { display: flex; align-items: center; justify-content: space-between; min-height: 150px; }
+.donut-visual { position: relative; flex: 0 0 48%; height: 140px; min-width: 0; }
+.donut-total { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
 .donut-total strong { display: block; color: #17332b; font-size: 20px; letter-spacing: -.05em; }
 .donut-total span { color: #9aa49d; font-size: 9px; }
 .donut-legend { display: grid; gap: 10px; width: 49%; }
@@ -240,8 +253,9 @@ button:disabled { cursor: not-allowed; opacity: .62; }
 @media (max-width: 850px) {
   .app-rail { width: 60px; padding: 17px 10px; }
   .rail-top { justify-content: center; padding: 0 0 22px; }
-  .brand-lockup span, .rail-role div, .rail-role > svg, .rail-nav button span:not(.nav-dot), .phase-card, .rail-user div, .rail-user button, .signout { display: none; }
+  .brand-lockup span, .role-copy, .rail-role > svg, .rail-nav button span:not(.nav-dot), .phase-card, .rail-user div, .rail-user button, .signout { display: none; }
   .rail-role { justify-content: center; padding: 8px 5px; }
+  .role-menu { left: 0; width: 210px; }
   .rail-nav button { justify-content: center; padding: 12px 5px; }
   .rail-nav button.active { border-radius: 10px; }
   .rail-user { justify-content: center; padding-top: 14px; }
@@ -253,16 +267,16 @@ button:disabled { cursor: not-allowed; opacity: .62; }
 }
 @media (max-width: 610px) {
   .app-rail { width: 0; padding: 0; overflow: visible; background: transparent; }
-  .app-rail .rail-top, .app-rail .rail-role, .app-rail .rail-nav, .app-rail .rail-bottom { display: none; }
+  .app-rail .rail-top, .app-rail .rail-role-wrap, .app-rail .rail-nav, .app-rail .rail-bottom { display: none; }
   .mobile-menu { position: fixed; z-index: 15; top: 15px; left: 15px; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid #dce4de; border-radius: 10px; color: #174b3b; background: #fff; box-shadow: 0 8px 20px rgba(23,75,59,.1); }
   .app-rail.open { inset: 0; display: flex; width: 252px; padding: 26px 17px 17px; overflow: visible; background: #174b3b; }
-  .app-rail.open .rail-top, .app-rail.open .rail-role, .app-rail.open .rail-nav, .app-rail.open .rail-bottom { display: flex; }
+  .app-rail.open .rail-top, .app-rail.open .rail-role-wrap, .app-rail.open .rail-nav, .app-rail.open .rail-bottom { display: flex; }
   .app-rail.open .rail-top { justify-content: space-between; }
   .app-rail.open .rail-role { display: flex; }
   .app-rail.open .rail-nav { display: grid; }
   .app-rail.open .rail-bottom { display: block; }
   .mobile-close { display: grid; place-items: center; border: 0; color: #fff; background: transparent; }
-  .app-rail.open .brand-lockup span, .app-rail.open .rail-role div, .app-rail.open .rail-role > svg, .app-rail.open .rail-nav button span:not(.nav-dot), .app-rail.open .phase-card, .app-rail.open .rail-user div, .app-rail.open .rail-user button, .app-rail.open .signout { display: block; }
+  .app-rail.open .brand-lockup span, .app-rail.open .role-copy, .app-rail.open .rail-role > svg, .app-rail.open .rail-nav button span:not(.nav-dot), .app-rail.open .phase-card, .app-rail.open .rail-user div, .app-rail.open .rail-user button, .app-rail.open .signout { display: block; }
   .app-rail.open .rail-role > svg { display: block; }
   .app-rail.open .rail-nav button { justify-content: flex-start; }
   .app-rail.open .rail-user { display: flex; }
